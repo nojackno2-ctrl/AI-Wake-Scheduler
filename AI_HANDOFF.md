@@ -1,5 +1,27 @@
 # AI HANDOFF
 
+## 2026-12-02 Antigravity：更新所有可用模型清單與 AGY `--effort` 支援（完成）
+
+- 使用者要求「更新所有可用模型」。
+- 實機探測證據：
+  - `agy models`（1.5.21）：現行模型為 `gemini-4-neon-*`、`gemini-4-carbon-*`、`gemini-4-hydrogen-*`、`gemini-pro-orchestrator-neon`、`gemini-pro-orchestrator`、`gemini-pro-orchestrator-argon`、`claude-opus-5-5-*`、`claude-sonnet-5-5-*`；先前存在的 `gemini-4-argon-*`、`gemini-3.8-flash-*`、`gpt-oss-120b-medium` 均已移除。
+  - `agy --help`（1.5.21）：`--effort` 現已支援 `low|medium|high|xhigh|max`。
+  - `codex app-server`（0.172.0）`model/list`：非淘汰現行清單與先前一致（`gpt-6.2-sol`、`gpt-6.2-astra`、`gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6-astra`、`gpt-6-sol`、`gpt-6-luna`；`gpt-5.6-*` 仍維持排除與遷移）。
+  - `claude`（2.1.332）：現行模型與先前一致（`claude-haiku-5-5`、`claude-sonnet-5-5`、`claude-opus-5-5`、`claude-fable-5-2` 與別名 `haiku`/`sonnet`/`opus`/`fable`）。
+- 變更：
+  - `core/src/catalog.rs`：
+    - `Antigravity`：移除 `gemini-4-argon-*`、`gemini-3.8-flash-*`，推薦清單加入 `gemini-pro-orchestrator-neon`、`gemini-pro-orchestrator`、`gemini-pro-orchestrator-argon`（皆為 `ONLY_DEFAULT` 思考程度）。
+    - `AntigravityArgon`：預設改為現行可用的 `gemini-pro-orchestrator-argon`，並提供 `gemini-4-hydrogen`／`carbon`／`neon` 供切換。
+    - `AntigravityClaude`：移除已下架的 `gpt-oss-120b-medium`。
+    - `Codex`／`Claude`：更新核對版本註解（0.172.0／2.1.332）。
+  - `core/src/command_builder.rs`：`Antigravity`／`AntigravityArgon` 的 `--effort` 改為依實機支援實際輸出 `xhigh` 與 `max`（不再將 `XHigh` 壓為 `high`）。
+  - `core/src/models.rs`：`ensure_defaults` 新增已移除模型的自動遷移（`Antigravity` 的 `gemini-4-argon*`／`gemini-3.8-flash*` → `gemini-4-hydrogen`、`AntigravityArgon` 的 `gemini-4-argon*` → `gemini-pro-orchestrator-argon`、`AntigravityClaude` 的 `gpt-oss-120b-medium` → `claude-sonnet-5-5-low`）。
+  - `core/tests/core_tests.rs`、`app/src/settings_window.rs`、`app/tests/ui_smoke.rs`：更新目錄、命令建構、舊設定遷移與 UI 設定連動測試。
+- 驗證：
+  - `cargo fmt --all`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 通過。
+  - `cargo test --workspace --locked`：app 18 通過、UI `ui_smoke` 2 通過、core unit 2 通過（1 忽略）、core 整合 45 通過（4 忽略），共 67 項通過、0 失敗。
+- 未驗證：未重新建置正式安裝包或更新使用者電腦上的安裝版；未實際花費 Token 執行 `real_cli_wake_smoke`。
+
 ## 2026-11-26 Antigravity：發布 v2.3.2 執行檔（完成）
 
 - 使用者要求「建置新版上傳github」。

@@ -123,13 +123,15 @@ fn append_effort_arguments(arguments: &mut Vec<String>, kind: CliKind, effort: T
     };
 
     match kind {
-        // 以 `agy --help` 實測核對：--effort 只接受 low|medium|high，
-        // 沒有 minimal/xhigh/max，超出範圍一律夾到最接近的合法值。
+        // 以 `agy --help` (1.5.21) 實測核對：--effort 接受 low|medium|high|xhigh|max，
+        // 超出模型支援範圍的值已由 normalize_effort 夾到最接近的合法值。
         CliKind::Antigravity | CliKind::AntigravityArgon => match effort {
             E::Default => {}
             E::Minimal | E::Low => push("--effort", "low"),
             E::Medium => push("--effort", "medium"),
-            E::High | E::XHigh | E::Max | E::Ultra => push("--effort", "high"),
+            E::High => push("--effort", "high"),
+            E::XHigh => push("--effort", "xhigh"),
+            E::Max | E::Ultra => push("--effort", "max"),
         },
 
         // 此群組使用包含思考程度後綴的完整模型 ID（Claude 5.5 / GPT-OSS），

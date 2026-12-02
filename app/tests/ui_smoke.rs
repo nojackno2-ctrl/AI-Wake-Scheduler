@@ -152,7 +152,7 @@ fn egui_editor_settings_fake_cli_and_rendering() {
         .cli_profiles
         .get_mut(&CliKind::Antigravity)
         .expect("AGY")
-        .model = "gemini-3.8-flash-high".into();
+        .model = "gemini-4-carbon-high".into();
     harness.run_steps(2);
     assert_eq!(
         harness.state().settings_sheet.as_ref().expect("設定抽屜").draft.profile(CliKind::Antigravity).thinking_effort,

@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(sheet.draft.profile(CliKind::Codex).thinking_effort, ThinkingEffort::Max);
         assert_eq!(source.profile(CliKind::Codex).thinking_effort, ThinkingEffort::Default);
         assert_eq!(
-            catalog::get(CliKind::Antigravity).get_supported_efforts(Some("gemini-3.8-flash-high")),
+            catalog::get(CliKind::Antigravity).get_supported_efforts(Some("gemini-4-carbon-high")),
             &[ThinkingEffort::Default]
         );
     }

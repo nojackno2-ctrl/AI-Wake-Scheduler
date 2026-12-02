@@ -729,7 +729,7 @@ fn cli_command_builder() {
         build_args(CliKind::Antigravity, None, false, None)
     );
     assert_eq!(
-        strings(&["--model", "gemini-4-argon", "--effort", "low", "--print", "早安"]),
+        strings(&["--model", "gemini-pro-orchestrator-argon", "--print", "早安"]),
         build_args(CliKind::AntigravityArgon, None, false, None)
     );
     assert_eq!(
@@ -762,16 +762,16 @@ fn cli_command_builder() {
 
     // 自訂 Model 與 ThinkingEffort 測試（模型 ID 與 effort 合法值均以實際 CLI 行為核對）
     assert_eq!(
-        strings(&["--model", "gemini-3.8-flash", "--effort", "medium", "--print", "早安"]),
-        build_profile(CliKind::Antigravity, "早安", "gemini-3.8-flash", E::Medium, "", false)
+        strings(&["--model", "gemini-4-carbon", "--effort", "medium", "--print", "早安"]),
+        build_profile(CliKind::Antigravity, "早安", "gemini-4-carbon", E::Medium, "", false)
     );
     assert_eq!(
-        strings(&["--model", "gemini-3.8-flash-high", "--print", "早安"]),
-        build_profile(CliKind::Antigravity, "早安", "gemini-3.8-flash-high", E::Low, "", false)
+        strings(&["--model", "gemini-4-carbon-high", "--print", "早安"]),
+        build_profile(CliKind::Antigravity, "早安", "gemini-4-carbon-high", E::Low, "", false)
     );
     assert_eq!(
-        strings(&["--model", "gemini-4-neon", "--effort", "high", "--print", "早安"]),
-        build_profile(CliKind::Antigravity, "早安", "gemini-4-neon", E::High, "", false)
+        strings(&["--model", "gemini-4-neon", "--effort", "xhigh", "--print", "早安"]),
+        build_profile(CliKind::Antigravity, "早安", "gemini-4-neon", E::XHigh, "", false)
     );
     assert_eq!(
         strings(&[
@@ -814,7 +814,7 @@ fn cli_command_builder() {
 
     // AntigravityClaude 使用含程度後綴的完整 ID，不另外加 --effort。
     let agy_claude_any_model =
-        build_profile(CliKind::AntigravityClaude, "早安", "gpt-oss-120b-medium", E::High, "", false);
+        build_profile(CliKind::AntigravityClaude, "早安", "claude-opus-5-5-medium", E::High, "", false);
     assert!(!has(&agy_claude_any_model, "--effort"), "AntigravityClaude 的任何模型都不可帶 --effort。");
 
     // 迴歸測試：Antigravity 的旗標絕不能出現在 --print 之後，
@@ -949,8 +949,13 @@ fn cli_catalog() {
 
     let agy_claude = catalog::get(CliKind::AntigravityClaude);
     assert_eq!(agy_claude.default_model, Some("claude-sonnet-5-5-low"), "AGY Claude 預設應使用目前的 Sonnet 5.5 Low。");
+    assert!(
+        !agy_claude.preset_models.contains(&"gpt-oss-120b-medium"),
+        "AGY Claude 推薦清單不應再包含已移除的 gpt-oss-120b-medium。"
+    );
     let mut legacy_settings = AppSettings::create_default();
-    legacy_settings.cli_profiles.get_mut(&CliKind::Antigravity).unwrap().model = "gemini-3.7-flash".to_string();
+    legacy_settings.cli_profiles.get_mut(&CliKind::Antigravity).unwrap().model = "gemini-3.8-flash".to_string();
+    legacy_settings.cli_profiles.get_mut(&CliKind::AntigravityArgon).unwrap().model = "gemini-4-argon".to_string();
     legacy_settings.cli_profiles.get_mut(&CliKind::AntigravityClaude).unwrap().model =
         "claude-opus-4-6-thinking".to_string();
     legacy_settings.cli_profiles.get_mut(&CliKind::Codex).unwrap().model = "gpt-5.4-mini".to_string();
@@ -959,12 +964,25 @@ fn cli_catalog() {
     assert_eq!(
         legacy_settings.cli_profiles[&CliKind::Antigravity].model,
         "gemini-4-hydrogen",
-        "已淘汰的 gemini-3.7-flash 應轉換到 gemini-4-hydrogen。"
+        "已淘汰的 gemini-3.8-flash 應轉換到 gemini-4-hydrogen。"
+    );
+    assert_eq!(
+        legacy_settings.cli_profiles[&CliKind::AntigravityArgon].model,
+        "gemini-pro-orchestrator-argon",
+        "已移除的 gemini-4-argon 應轉換到 gemini-pro-orchestrator-argon。"
     );
     assert_eq!(
         legacy_settings.cli_profiles[&CliKind::AntigravityClaude].model,
         "claude-opus-5-5-high",
         "已移除 Opus 設定應轉換到新完整 ID。"
+    );
+    let mut legacy_gpt_oss = AppSettings::create_default();
+    legacy_gpt_oss.cli_profiles.get_mut(&CliKind::AntigravityClaude).unwrap().model = "gpt-oss-120b-medium".to_string();
+    legacy_gpt_oss.ensure_defaults();
+    assert_eq!(
+        legacy_gpt_oss.cli_profiles[&CliKind::AntigravityClaude].model,
+        "claude-sonnet-5-5-low",
+        "已移除的 gpt-oss-120b-medium 應轉換到 claude-sonnet-5-5-low。"
     );
     assert_eq!(legacy_settings.cli_profiles[&CliKind::Codex].model, "gpt-6-luna", "已移除 mini 設定應轉換到 Luna。");
     for (old, expected) in [
@@ -1026,21 +1044,30 @@ fn cli_catalog() {
     assert!(agy.preset_models.contains(&"gemini-4-hydrogen"), "Antigravity 推薦清單應包含 gemini-4-hydrogen。");
     assert!(agy.preset_models.contains(&"gemini-4-neon"), "Antigravity 推薦清單應包含 gemini-4-neon。");
     assert!(agy.preset_models.contains(&"gemini-4-carbon"), "Antigravity 推薦清單應包含 gemini-4-carbon。");
-    assert!(agy.preset_models.contains(&"gemini-4-argon"), "Antigravity 推薦清單應包含 gemini-4-argon。");
-    assert!(agy.preset_models.contains(&"gemini-3.8-flash"), "Antigravity 推薦清單應包含 gemini-3.8-flash。");
-    let argon = catalog::get(CliKind::AntigravityArgon);
-    assert_eq!(argon.default_model, Some("gemini-4-argon"), "Argon 目標預設應使用 gemini-4-argon。");
-    assert_eq!(argon.default_command, "agy", "Argon 目標應呼叫 agy。");
-    assert!(argon.get_supported_efforts(Some("gemini-4-argon")).contains(&E::High), "gemini-4-argon 應支援 High。");
-    assert_eq!(
-        argon.get_supported_efforts(Some("gemini-4-argon-high")),
-        [E::Default],
-        "gemini-4-argon-high 應抑制額外 --effort 避免衝突。"
-    );
-    let argon_low = build_profile(CliKind::AntigravityArgon, "OK", "gemini-4-argon", E::Low, "", true);
     assert!(
-        has(&argon_low, "gemini-4-argon") && has(&argon_low, "--effort") && has(&argon_low, "low"),
-        "Argon 基底模型應附加 --effort low。"
+        agy.preset_models.contains(&"gemini-pro-orchestrator-neon"),
+        "Antigravity 推薦清單應包含 gemini-pro-orchestrator-neon。"
+    );
+    assert!(
+        !agy.preset_models.iter().any(|model| model.contains("gemini-3.") || model.starts_with("gemini-4-argon")),
+        "Antigravity 推薦清單不應再包含已移除的 gemini-3.x 與 gemini-4-argon 模型。"
+    );
+    let argon = catalog::get(CliKind::AntigravityArgon);
+    assert_eq!(
+        argon.default_model,
+        Some("gemini-pro-orchestrator-argon"),
+        "Argon 目標預設應使用 gemini-pro-orchestrator-argon。"
+    );
+    assert_eq!(argon.default_command, "agy", "Argon 目標應呼叫 agy。");
+    assert_eq!(
+        argon.get_supported_efforts(Some("gemini-pro-orchestrator-argon")),
+        [E::Default],
+        "gemini-pro-orchestrator-argon 應抑制額外 --effort 避免衝突。"
+    );
+    let argon_hydrogen = build_profile(CliKind::AntigravityArgon, "OK", "gemini-4-hydrogen", E::Low, "", true);
+    assert!(
+        has(&argon_hydrogen, "gemini-4-hydrogen") && has(&argon_hydrogen, "--effort") && has(&argon_hydrogen, "low"),
+        "Argon 切換至基底模型時應附加 --effort low。"
     );
     assert_eq!(catalog::kinds()[1], CliKind::AntigravityArgon, "Argon 應緊接在 Gemini 之後顯示。");
     assert_eq!(
@@ -1052,11 +1079,11 @@ fn cli_catalog() {
         AppSettings::create_default().cli_profiles.contains_key(&CliKind::AntigravityArgon),
         "預設設定應包含 Argon 設定。"
     );
-    assert!(agy.get_supported_efforts(Some("gemini-3.8-flash")).contains(&E::High), "gemini-3.8-flash 應支援 High。");
+    assert!(agy.get_supported_efforts(Some("gemini-4-carbon")).contains(&E::High), "gemini-4-carbon 應支援 High。");
     assert_eq!(
-        agy.get_supported_efforts(Some("gemini-3.8-flash-high")),
+        agy.get_supported_efforts(Some("gemini-4-carbon-high")),
         [E::Default],
-        "gemini-3.8-flash-high 應抑制額外 --effort 避免衝突。"
+        "gemini-4-carbon-high 應抑制額外 --effort 避免衝突。"
     );
 
     for kind in [CliKind::Antigravity, CliKind::AntigravityArgon, CliKind::Codex, CliKind::Claude] {
@@ -1548,7 +1575,7 @@ fn json_file_store() {
     assert_eq!(settings.cli_profiles.len(), CliKind::ALL.len(), "ensure_defaults 應補齊缺少的 CLI 設定。");
     assert_eq!(
         settings.cli_profiles[&CliKind::AntigravityArgon].model,
-        "gemini-4-argon",
+        "gemini-pro-orchestrator-argon",
         "舊設定檔升級後應補上 Argon 預設設定。"
     );
     settings_store.save(&settings).unwrap();
@@ -2583,7 +2610,7 @@ fn real_cli_wake_smoke() {
     let runner = Arc::new(ProcessCliRunner::new(AppDataPaths::new(Some(&directory.join("data").to_string_lossy()))));
     let cases = [
         (CliKind::Antigravity, "gemini-4-hydrogen"),
-        (CliKind::AntigravityArgon, "gemini-4-argon"),
+        (CliKind::AntigravityArgon, "gemini-pro-orchestrator-argon"),
         (CliKind::AntigravityClaude, "claude-sonnet-5-5-low"),
         (CliKind::Codex, "gpt-6-luna"),
         (CliKind::Claude, "claude-haiku-5-5"),
