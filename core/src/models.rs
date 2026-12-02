@@ -79,6 +79,14 @@ impl CliKind {
     pub fn short_name(self) -> &'static str {
         catalog::get(self).short_name
     }
+
+    /// 統一已合併的舊目標（`AntigravityArgon` 已併入 `Antigravity`）。
+    pub fn canonical(self) -> Self {
+        match self {
+            CliKind::AntigravityArgon => CliKind::Antigravity,
+            other => other,
+        }
+    }
 }
 
 impl ThinkingEffort {
@@ -307,6 +315,9 @@ impl AppSettings {
 
     /// 補齊缺少的 CLI 設定並修正超出範圍的值。
     pub fn ensure_defaults(&mut self) {
+        // Argon 已與 Antigravity (Gemini) 共用同一個額度池並統一為單一目標，移除重複的舊設定項目。
+        self.cli_profiles.remove(&CliKind::AntigravityArgon);
+
         for descriptor in catalog::all() {
             let profile = self.cli_profiles.entry(descriptor.kind).or_insert_with(|| default_profile(descriptor));
 
@@ -334,10 +345,6 @@ impl AppSettings {
                     | "gemini-3.1-pro-low"
                     | "gemini-3.1-pro-high",
                 ) => Some("gemini-4-hydrogen"),
-                (
-                    CliKind::AntigravityArgon,
-                    "gemini-4-argon" | "gemini-4-argon-low" | "gemini-4-argon-medium" | "gemini-4-argon-high",
-                ) => Some("gemini-pro-orchestrator-argon"),
                 (CliKind::AntigravityClaude, "claude-sonnet-4-6" | "gpt-oss-120b-medium") => {
                     Some("claude-sonnet-5-5-low")
                 }

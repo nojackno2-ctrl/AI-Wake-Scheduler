@@ -904,9 +904,10 @@ impl Dashboard {
         });
         ui.add_space(6.0);
         let width = ui.available_width();
-        let columns = ((width + 10.0) / 164.0).floor().clamp(1.0, 5.0) as usize;
+        let kinds = catalog::kinds();
+        let columns = ((width + 10.0) / 164.0).floor().clamp(1.0, kinds.len().max(1) as f32) as usize;
         let card_width = ((width - (columns - 1) as f32 * 10.0) / columns as f32).max(120.0);
-        for chunk in catalog::kinds().chunks(columns) {
+        for chunk in kinds.chunks(columns) {
             ui.horizontal_top(|ui| {
                 for &kind in chunk {
                     self.gauge(ui, kind, card_width, colors);

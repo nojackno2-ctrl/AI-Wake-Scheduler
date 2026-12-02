@@ -955,7 +955,10 @@ fn cli_catalog() {
     );
     let mut legacy_settings = AppSettings::create_default();
     legacy_settings.cli_profiles.get_mut(&CliKind::Antigravity).unwrap().model = "gemini-3.8-flash".to_string();
-    legacy_settings.cli_profiles.get_mut(&CliKind::AntigravityArgon).unwrap().model = "gemini-4-argon".to_string();
+    legacy_settings.cli_profiles.insert(
+        CliKind::AntigravityArgon,
+        CliProfile { executable: "agy".to_string(), model: "gemini-4-argon".to_string(), ..CliProfile::default() },
+    );
     legacy_settings.cli_profiles.get_mut(&CliKind::AntigravityClaude).unwrap().model =
         "claude-opus-4-6-thinking".to_string();
     legacy_settings.cli_profiles.get_mut(&CliKind::Codex).unwrap().model = "gpt-5.4-mini".to_string();
@@ -966,10 +969,9 @@ fn cli_catalog() {
         "gemini-4-hydrogen",
         "已淘汰的 gemini-3.8-flash 應轉換到 gemini-4-hydrogen。"
     );
-    assert_eq!(
-        legacy_settings.cli_profiles[&CliKind::AntigravityArgon].model,
-        "gemini-pro-orchestrator-argon",
-        "已移除的 gemini-4-argon 應轉換到 gemini-pro-orchestrator-argon。"
+    assert!(
+        !legacy_settings.cli_profiles.contains_key(&CliKind::AntigravityArgon),
+        "已與 Gemini 統一的重複 Argon 設定項目應在 ensure_defaults 時移除。"
     );
     assert_eq!(
         legacy_settings.cli_profiles[&CliKind::AntigravityClaude].model,
@@ -1069,15 +1071,19 @@ fn cli_catalog() {
         has(&argon_hydrogen, "gemini-4-hydrogen") && has(&argon_hydrogen, "--effort") && has(&argon_hydrogen, "low"),
         "Argon 切換至基底模型時應附加 --effort low。"
     );
-    assert_eq!(catalog::kinds()[1], CliKind::AntigravityArgon, "Argon 應緊接在 Gemini 之後顯示。");
+    assert_eq!(
+        catalog::kinds(),
+        vec![CliKind::Antigravity, CliKind::AntigravityClaude, CliKind::Codex, CliKind::Claude],
+        "Argon 已併入 Antigravity (Gemini)，目錄僅列出 4 個不重複的啟用目標。"
+    );
     assert_eq!(
         CliKind::ALL[..4],
         [CliKind::Antigravity, CliKind::AntigravityClaude, CliKind::Codex, CliKind::Claude],
         "舊種類的序號不可變動，否則舊版以整數保存的目標會錯位。"
     );
     assert!(
-        AppSettings::create_default().cli_profiles.contains_key(&CliKind::AntigravityArgon),
-        "預設設定應包含 Argon 設定。"
+        !AppSettings::create_default().cli_profiles.contains_key(&CliKind::AntigravityArgon),
+        "預設設定不應包含已合併的重複 Argon 項目。"
     );
     assert!(agy.get_supported_efforts(Some("gemini-4-carbon")).contains(&E::High), "gemini-4-carbon 應支援 High。");
     assert_eq!(
@@ -1086,10 +1092,10 @@ fn cli_catalog() {
         "gemini-4-carbon-high 應抑制額外 --effort 避免衝突。"
     );
 
-    for kind in [CliKind::Antigravity, CliKind::AntigravityArgon, CliKind::Codex, CliKind::Claude] {
+    for kind in [CliKind::Antigravity, CliKind::Codex, CliKind::Claude] {
         assert!(catalog::get(kind).supported_efforts.len() >= 3, "{kind} 應至少支援 3 種思考程度選項。");
     }
-    assert_eq!(catalog::all().len(), CliKind::ALL.len(), "目錄應涵蓋所有 CliKind。");
+    assert_eq!(catalog::all().len(), 4, "啟用目錄應包含 4 個不重複的 CLI 目標。");
 }
 
 #[test]
@@ -1572,11 +1578,10 @@ fn json_file_store() {
     assert_eq!(settings.cli_profiles.len(), 1, "資料檔中的 CLI 設定應取代預設值。");
     assert_eq!(settings.cli_profiles[&CliKind::Codex].thinking_effort, ThinkingEffort::Max);
     settings.ensure_defaults();
-    assert_eq!(settings.cli_profiles.len(), CliKind::ALL.len(), "ensure_defaults 應補齊缺少的 CLI 設定。");
-    assert_eq!(
-        settings.cli_profiles[&CliKind::AntigravityArgon].model,
-        "gemini-pro-orchestrator-argon",
-        "舊設定檔升級後應補上 Argon 預設設定。"
+    assert_eq!(settings.cli_profiles.len(), catalog::all().len(), "ensure_defaults 應補齊缺少的啟用 CLI 設定。");
+    assert!(
+        !settings.cli_profiles.contains_key(&CliKind::AntigravityArgon),
+        "升級後不應補上已與 Gemini 統一的重複 Argon 設定。"
     );
     settings_store.save(&settings).unwrap();
     assert_eq!(settings_store.load().unwrap(), settings, "設定應完整往返保存。");
@@ -1803,7 +1808,8 @@ fn schedule_manager_manual_parallel_run() {
     let paths = AppDataPaths::new(Some(&directory.join("data").to_string_lossy()));
     let store = job_store(paths.jobs_file());
     let settings = shared_settings();
-    for &kind in CliKind::ALL {
+    let active_kinds = catalog::kinds();
+    for &kind in &active_kinds {
         settings
             .lock()
             .unwrap()
@@ -1812,7 +1818,7 @@ fn schedule_manager_manual_parallel_run() {
     }
     let manager = manager_with(&store, Arc::new(ProcessCliRunner::new(paths)), &settings, None, None);
     manager.initialize().unwrap();
-    let item = ScheduledJob { enabled: false, ..job("手動平行", &directory, CliKind::ALL) };
+    let item = ScheduledJob { enabled: false, ..job("手動平行", &directory, &active_kinds) };
     manager.upsert(&item).unwrap();
     let events = Arc::new(Mutex::new(Vec::new()));
     let sink = events.clone();
@@ -1823,13 +1829,13 @@ fn schedule_manager_manual_parallel_run() {
         .get_jobs()
         .unwrap()
         .iter()
-        .any(|job| job.id == item.id && job.last_results.len() == CliKind::ALL.len())));
+        .any(|job| job.id == item.id && job.last_results.len() == active_kinds.len())));
     assert!(stopwatch.elapsed() < Duration::from_millis(4500));
     let finished = manager.get_jobs().unwrap().into_iter().find(|job| job.id == item.id).unwrap();
     assert!(finished.last_results.iter().all(|result| result.succeeded));
     assert_eq!(finished.status, ScheduleStatus::Pending);
     assert!(finished.enabled);
-    for &kind in CliKind::ALL {
+    for &kind in &active_kinds {
         assert!(directory.join(&format!("{kind}.json")).is_file());
         let events = events.lock().unwrap();
         assert!(events.iter().any(|event| event.cli == kind && event.kind == CliActivityKind::Started));
@@ -2030,27 +2036,34 @@ fn schedule_manager_all_jobs_are_quota_gated_and_deduplicated() {
     reader.set(available(CliKind::Antigravity, vec![window("7d", 100, Span::days(7), now + Span::days(1), true)], now));
     ready_usage(&reader, CliKind::Codex, now);
     ready_usage(&reader, CliKind::Claude, now);
-    reader.set(available(CliKind::AntigravityArgon, Vec::new(), now));
+    reader.set(available(CliKind::AntigravityClaude, Vec::new(), now));
+    let mut legacy_argon_job = timed_job(&directory, CliKind::AntigravityArgon, hm(8, 0), hm(18, 0), now);
+    legacy_argon_job.targets = vec![CliKind::Antigravity, CliKind::AntigravityArgon];
     store
         .save(&vec![
             timed_job(&directory, CliKind::Antigravity, hm(8, 0), hm(18, 0), now),
             timed_job(&directory, CliKind::Codex, hm(8, 0), hm(18, 0), now),
             timed_job(&directory, CliKind::Codex, hm(8, 0), hm(18, 0), now),
             timed_job(&directory, CliKind::Claude, hm(8, 0), hm(18, 0), now),
-            timed_job(&directory, CliKind::AntigravityArgon, hm(8, 0), hm(18, 0), now),
+            legacy_argon_job.clone(),
             timed_job(&directory, CliKind::AntigravityClaude, hm(8, 0), hm(18, 0), now),
         ])
         .unwrap();
     let manager = manager_with(&store, runner.clone(), &settings, Some(reader.clone()), Some(FakeClock::new(now)));
     manager.initialize().unwrap();
+    let migrated = manager.get_jobs().unwrap().into_iter().find(|j| j.id == legacy_argon_job.id).unwrap();
+    assert_eq!(
+        migrated.targets,
+        vec![CliKind::Antigravity],
+        "舊排程中的 AntigravityArgon 應合併為 Antigravity 並去重。"
+    );
     assert!(wait_until(Duration::from_secs(3), || runner.call_count() == 2));
     sleep(150);
     let executed = runner.executed();
     assert_eq!(executed.iter().filter(|&&kind| kind == CliKind::Codex).count(), 1, "重疊排程不可重複呼叫同一CLI。");
     assert!(executed.contains(&CliKind::Claude), "非首筆排程也須偵測並呼叫。");
     assert!(!executed.contains(&CliKind::Antigravity), "每週額度用盡不呼叫。");
-    assert!(!executed.contains(&CliKind::AntigravityArgon), "空額度視窗不呼叫。");
-    assert!(!executed.contains(&CliKind::AntigravityClaude), "讀取不可用不呼叫。");
+    assert!(!executed.contains(&CliKind::AntigravityClaude), "空額度視窗不呼叫。");
 }
 
 #[test]
@@ -2546,7 +2559,6 @@ fn executable_locator_resolution() {
     // 1. 測試解析本機已安裝的 CLI（每個目標均應成功解析）
     for (kind, name) in [
         (CliKind::Antigravity, "agy"),
-        (CliKind::AntigravityArgon, "agy"),
         (CliKind::AntigravityClaude, "agy"),
         (CliKind::Codex, "codex"),
         (CliKind::Claude, "claude"),
@@ -2573,7 +2585,6 @@ fn executable_locator_resolution() {
     let runner = ProcessCliRunner::new(AppDataPaths::new(Some(&temp_dir.join("data").to_string_lossy())));
     for (kind, name) in [
         (CliKind::Antigravity, "agy"),
-        (CliKind::AntigravityArgon, "agy"),
         (CliKind::AntigravityClaude, "agy"),
         (CliKind::Codex, "codex"),
         (CliKind::Claude, "claude"),
@@ -2610,7 +2621,6 @@ fn real_cli_wake_smoke() {
     let runner = Arc::new(ProcessCliRunner::new(AppDataPaths::new(Some(&directory.join("data").to_string_lossy()))));
     let cases = [
         (CliKind::Antigravity, "gemini-4-hydrogen"),
-        (CliKind::AntigravityArgon, "gemini-pro-orchestrator-argon"),
         (CliKind::AntigravityClaude, "claude-sonnet-5-5-low"),
         (CliKind::Codex, "gpt-6-luna"),
         (CliKind::Claude, "claude-haiku-5-5"),

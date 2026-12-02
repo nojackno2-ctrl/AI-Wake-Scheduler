@@ -71,6 +71,14 @@ fn kinds_text(kinds: &[CliKind]) -> String {
     kinds.iter().map(|kind| kind.short_name()).collect::<Vec<_>>().join("、")
 }
 
+fn normalize_targets(targets: &mut Vec<CliKind>) {
+    let mut seen = HashSet::new();
+    for target in targets.iter_mut() {
+        *target = target.canonical();
+    }
+    targets.retain(|target| seen.insert(*target));
+}
+
 fn describe_job(job: &ScheduledJob) -> String {
     let start = job
         .initial_time_of_day
@@ -181,8 +189,7 @@ impl ScheduleManager {
             if !(0..=SCHEDULE_REVISION).contains(&job.schedule_revision) {
                 return Err(CoreError::InvalidData("不支援此排程資料版本。".to_string()));
             }
-            let mut seen = HashSet::new();
-            job.targets.retain(|target| seen.insert(*target));
+            normalize_targets(&mut job.targets);
             // 舊週期只供資料相容；一律沿用開始時間並採每日時段偵測。
             let initial_time = initial_time_of(job);
             job.recurrence = ScheduleRecurrence::Interval;
@@ -262,8 +269,7 @@ impl ScheduleManager {
             let mut jobs = current.clone();
             let now = inner.now();
             let mut saved = job.snapshot();
-            let mut seen = HashSet::new();
-            saved.targets.retain(|target| seen.insert(*target));
+            normalize_targets(&mut saved.targets);
             // 舊週期欄位只保留相容標記。
             let initial_time = initial_time_of(&saved);
             saved.recurrence = ScheduleRecurrence::Interval;

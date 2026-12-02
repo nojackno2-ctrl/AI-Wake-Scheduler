@@ -166,7 +166,7 @@ const AGY_HYDROGEN: &[ThinkingEffort] = &[E::Default, E::Low, E::Medium, E::High
 const CODEX_ULTRA: &[ThinkingEffort] = &[E::Default, E::Low, E::Medium, E::High, E::XHigh, E::Max, E::Ultra];
 const CODEX_MAX: &[ThinkingEffort] = &[E::Default, E::Low, E::Medium, E::High, E::XHigh, E::Max];
 
-static DESCRIPTORS: [CliDescriptor; 5] = [
+static DESCRIPTORS: [CliDescriptor; 4] = [
     CliDescriptor {
         kind: CliKind::Antigravity,
         display_name: "Antigravity (Gemini)",
@@ -220,29 +220,6 @@ static DESCRIPTORS: [CliDescriptor; 5] = [
             ("gemini-pro-orchestrator-neon", ONLY_DEFAULT),
             ("gemini-pro-orchestrator", ONLY_DEFAULT),
             ("gemini-pro-orchestrator-argon", ONLY_DEFAULT),
-        ],
-        timeout_arguments: Some(agy_timeout_arguments),
-        executable_candidates: antigravity_candidates,
-    },
-    CliDescriptor {
-        kind: CliKind::AntigravityArgon,
-        display_name: "Antigravity (Argon)",
-        short_name: "AGY(Argon)",
-        default_command: "agy",
-        base_arguments: &[],
-        prompt_flag: Some("--print"),
-        token_saver_arguments: &["--disable-slash-commands"],
-        // 2026-12-02 以 `agy models` (1.5.21) 核對：獨立的 `gemini-4-argon-*` 已移除，
-        // 僅保留 `gemini-pro-orchestrator-argon`（固定設定，不帶 --effort）；
-        // 另提供同屬 Gemini Models 額度池的現行模型供切換，保留 AntigravityArgon 目標相容。
-        default_model: Some("gemini-pro-orchestrator-argon"),
-        preset_models: &["", "gemini-pro-orchestrator-argon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
-        supported_efforts: AGY_HYDROGEN,
-        model_supported_efforts: &[
-            ("gemini-pro-orchestrator-argon", ONLY_DEFAULT),
-            ("gemini-4-hydrogen", AGY_HYDROGEN),
-            ("gemini-4-carbon", AGY_FLASH),
-            ("gemini-4-neon", AGY_HYDROGEN),
         ],
         timeout_arguments: Some(agy_timeout_arguments),
         executable_candidates: antigravity_candidates,
@@ -358,17 +335,42 @@ static DESCRIPTORS: [CliDescriptor; 5] = [
     },
 ];
 
+/// 已併入 `Antigravity (Gemini)` 的舊版 Argon 目標描述，僅保留供歷史執行結果與舊設定反序列化顯示使用。
+static LEGACY_ARGON_DESCRIPTOR: CliDescriptor = CliDescriptor {
+    kind: CliKind::AntigravityArgon,
+    display_name: "Antigravity (Argon)",
+    short_name: "AGY(Argon)",
+    default_command: "agy",
+    base_arguments: &[],
+    prompt_flag: Some("--print"),
+    token_saver_arguments: &["--disable-slash-commands"],
+    default_model: Some("gemini-pro-orchestrator-argon"),
+    preset_models: &["", "gemini-pro-orchestrator-argon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
+    supported_efforts: AGY_HYDROGEN,
+    model_supported_efforts: &[
+        ("gemini-pro-orchestrator-argon", ONLY_DEFAULT),
+        ("gemini-4-hydrogen", AGY_HYDROGEN),
+        ("gemini-4-carbon", AGY_FLASH),
+        ("gemini-4-neon", AGY_HYDROGEN),
+    ],
+    timeout_arguments: Some(agy_timeout_arguments),
+    executable_candidates: antigravity_candidates,
+};
+
 pub fn all() -> &'static [CliDescriptor] {
     &DESCRIPTORS
 }
 
-/// 依畫面顯示順序列出全部 CLI 種類（新排程的預設目標）。
+/// 依畫面顯示順序列出全部啟用中的 CLI 種類（新排程的預設目標）。
 pub fn kinds() -> Vec<CliKind> {
     DESCRIPTORS.iter().map(|descriptor| descriptor.kind).collect()
 }
 
 pub fn get(kind: CliKind) -> &'static CliDescriptor {
-    DESCRIPTORS.iter().find(|descriptor| descriptor.kind == kind).expect("目錄應涵蓋所有 CliKind")
+    if kind == CliKind::AntigravityArgon {
+        return &LEGACY_ARGON_DESCRIPTOR;
+    }
+    DESCRIPTORS.iter().find(|descriptor| descriptor.kind == kind).expect("目錄應涵蓋所有啟用中的 CliKind")
 }
 
 /// 將逾時值轉為 Go 風格的期間字串（Antigravity CLI 使用）。

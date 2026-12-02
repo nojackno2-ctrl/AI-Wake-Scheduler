@@ -1,5 +1,19 @@
 # AI HANDOFF
 
+## 2026-12-02 Antigravity：移除重複的 AGY Argon 目標，統一併入 AGY Gemini（完成）
+
+- 使用者回報截圖中 `Ge AGY Gemini` 與 `Ar AGY Argon` 已統一，不要重複顯示或重複喚醒。
+- 變更：
+  - `core/src/catalog.rs`：`DESCRIPTORS` 移除 `AntigravityArgon`，啟用目錄改為 4 個不重複目標（`Antigravity`、`AntigravityClaude`、`Codex`、`Claude`）；保留 `LEGACY_ARGON_DESCRIPTOR` 供 `catalog::get(CliKind::AntigravityArgon)` 讀取歷史執行結果顯示使用。
+  - `core/src/models.rs`：新增 `CliKind::canonical()` 將 `AntigravityArgon` 對應至 `Antigravity`；`AppSettings::ensure_defaults()` 自動清除舊設定檔中重複的 `AntigravityArgon` 項目，同時保留 `CliKind` 列舉順序以相容舊資料檔。
+  - `core/src/manager.rs`：載入與儲存排程時透過 `normalize_targets()` 將舊排程中的 `AntigravityArgon` 自動合併至 `Antigravity` 並去重。
+  - `app/src/main_window.rs`：額度觀測站欄數上限改依 `catalog::kinds().len()`（4 欄）夾限，4 張卡片自動填滿寬度。
+  - `core/tests/core_tests.rs`、`app/tests/ui_smoke.rs`：更新目錄／排程／UI 目標數斷言，並驗證舊設定與舊排程自動去重合併。
+- 驗證：
+  - `cargo fmt --all`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 通過。
+  - `cargo test --workspace --locked`：app 18、UI `ui_smoke` 2、core unit 2（1 忽略）、core 整合 45（4 忽略），共 67 項通過、0 失敗。
+- 未驗證：尚未重新建置安裝檔或發布新版本（v2.3.4）。
+
 ## 2026-12-02 Antigravity：發布 v2.3.3 執行檔（完成）
 
 - 使用者要求「發布新版」。
