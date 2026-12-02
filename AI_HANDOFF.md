@@ -1,5 +1,17 @@
 # AI HANDOFF
 
+## 2026-12-02 Antigravity：發布 v2.3.3 執行檔（完成）
+
+- 使用者要求「發布新版」。
+- 變更：
+  - 版本號由 `2.3.2` 升至 `2.3.3`（`Cargo.toml`、`Cargo.lock`、`installer/AI倒數喚醒.iss`）。
+- 驗證：
+  - `cargo check --workspace` 通過；`build-installer.ps1 -SkipTests -OutputDirectory dist\v2.3.3\release` 建置 release 執行檔與 Inno Setup 安裝包成功（67 項測試已於前次提交 `84bada9` 全部通過）。
+- 產物（`dist\v2.3.3\release\`，不納入版控，已上傳 GitHub Release `v2.3.3`）：
+  - `AI倒數喚醒_Setup_v2.3.3_x64.exe`（SHA256 `6bc10c89727f249e8e0cf15bed8ad5cb2e7cd8e0277dc13cebf734d694512bf5`）
+  - `AI倒數喚醒_v2.3.3_x64_Portable.zip`（SHA256 `c7bbe2bd1bbf0ca49b4e10256aa8d121dfec055dc0c23f224064b233d1f12a8e`）
+  - `SHA256SUMS.txt`
+
 ## 2026-12-02 Antigravity：更新所有可用模型清單與 AGY `--effort` 支援（完成）
 
 - 使用者要求「更新所有可用模型」。
