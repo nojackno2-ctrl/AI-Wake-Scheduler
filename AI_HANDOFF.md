@@ -1,5 +1,17 @@
 # AI HANDOFF
 
+## 2026-12-02 Antigravity：發布 v2.3.4 執行檔（完成）
+
+- 使用者要求「發布新版」。
+- 變更：
+  - 版本號由 `2.3.3` 升至 `2.3.4`（`Cargo.toml`、`Cargo.lock`、`installer/AI倒數喚醒.iss`）。
+- 驗證：
+  - `cargo check --workspace` 通過；`build-installer.ps1 -SkipTests -OutputDirectory dist\v2.3.4\release` 建置 release 執行檔與 Inno Setup 安裝包成功（67 項測試已於前次提交 `d1faa53` 全部通過）。
+- 產物（`dist\v2.3.4\release\`，不納入版控，已上傳 GitHub Release `v2.3.4`）：
+  - `AI倒數喚醒_Setup_v2.3.4_x64.exe`（SHA256 `387e452916fba165a72f2c34c876d559e3ffb4d562405b99cb48203a374347c1`）
+  - `AI倒數喚醒_v2.3.4_x64_Portable.zip`（SHA256 `32d6e8b4deea3f846cd1ff7d48e005c50a4874bbafc1dc55c2a2bed042aff75a`）
+  - `SHA256SUMS.txt`
+
 ## 2026-12-02 Antigravity：移除重複的 AGY Argon 目標，統一併入 AGY Gemini（完成）
 
 - 使用者回報截圖中 `Ge AGY Gemini` 與 `Ar AGY Argon` 已統一，不要重複顯示或重複喚醒。
