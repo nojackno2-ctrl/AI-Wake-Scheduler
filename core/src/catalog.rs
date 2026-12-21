@@ -177,9 +177,9 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
         // --disable-slash-commands 停用技能展開；--mode plan 唯讀工作區；
         // 推理程度由 command_builder 依設定或節省模式動態附加。
         token_saver_arguments: &["--disable-slash-commands"],
-        // 2026-12-02 以 `agy models` (1.5.21) 實際輸出核對：基底模型名稱需搭配獨立的 --effort 旗標
+        // 2026-12-22 以 `agy models` (1.6.1) 實際輸出核對：基底模型名稱需搭配獨立的 --effort 旗標
         // （帶後綴的完整 ID，如 gemini-4-hydrogen-low，是另一種寫法，這裡固定用前者）。
-        // `gemini-4-argon-*` 與 `gemini-3.8-flash-*` 已從 `agy models` 移除。
+        // 新增 `gemini-helium-*`；`gemini-pro-orchestrator-argon`、`gemini-4-argon-*` 與 `gemini-3.8-flash-*` 已從 `agy models` 移除。
         default_model: Some("gemini-4-hydrogen"),
         preset_models: &[
             "",
@@ -188,6 +188,11 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
             "gemini-4-hydrogen-medium",
             "gemini-4-hydrogen-high",
             "gemini-4-hydrogen-xhigh",
+            "gemini-helium",
+            "gemini-helium-low",
+            "gemini-helium-medium",
+            "gemini-helium-high",
+            "gemini-helium-xhigh",
             "gemini-4-carbon",
             "gemini-4-carbon-low",
             "gemini-4-carbon-medium",
@@ -199,7 +204,6 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
             "gemini-4-neon-xhigh",
             "gemini-pro-orchestrator-neon",
             "gemini-pro-orchestrator",
-            "gemini-pro-orchestrator-argon",
         ],
         supported_efforts: AGY_HYDROGEN,
         model_supported_efforts: &[
@@ -208,6 +212,11 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
             ("gemini-4-hydrogen-high", ONLY_DEFAULT),
             ("gemini-4-hydrogen-medium", ONLY_DEFAULT),
             ("gemini-4-hydrogen-low", ONLY_DEFAULT),
+            ("gemini-helium", AGY_HYDROGEN),
+            ("gemini-helium-xhigh", ONLY_DEFAULT),
+            ("gemini-helium-high", ONLY_DEFAULT),
+            ("gemini-helium-medium", ONLY_DEFAULT),
+            ("gemini-helium-low", ONLY_DEFAULT),
             ("gemini-4-neon", AGY_HYDROGEN),
             ("gemini-4-neon-xhigh", ONLY_DEFAULT),
             ("gemini-4-neon-high", ONLY_DEFAULT),
@@ -219,7 +228,6 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
             ("gemini-4-carbon-low", ONLY_DEFAULT),
             ("gemini-pro-orchestrator-neon", ONLY_DEFAULT),
             ("gemini-pro-orchestrator", ONLY_DEFAULT),
-            ("gemini-pro-orchestrator-argon", ONLY_DEFAULT),
         ],
         timeout_arguments: Some(agy_timeout_arguments),
         executable_candidates: antigravity_candidates,
@@ -232,7 +240,7 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
         base_arguments: &[],
         prompt_flag: Some("--print"),
         token_saver_arguments: &["--disable-slash-commands"],
-        // 2026-12-02 以 `agy models` (1.5.21) 核對：使用包含思考程度的完整 ID，
+        // 2026-12-22 以 `agy models` (1.6.1) 核對：使用包含思考程度的完整 ID，
         // 不再附加獨立 --effort，避免後綴與旗標互相衝突；已移除 `gpt-oss-120b-medium`。
         default_model: Some("claude-sonnet-5-5-low"),
         preset_models: &[
@@ -266,12 +274,13 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
             "-c",
             "model_verbosity=\"low\"",
         ],
-        // 2026-12-02 由本機 Codex App Server (0.172.0) `model/list` 核對可見清單；
-        // 維持排除即將淘汰的 gpt-5.6-* 系列，保留現行 GPT-6 / 6.1 / 6.2 清單。
+        // 2026-12-22 由本機 Codex App Server (0.179.0) `model/list` 與 models_cache.json 核對可見清單；
+        // 新增 gpt-6.3-astra；維持排除即將淘汰的 gpt-5.6-* 系列，保留現行 GPT-6 / 6.1 / 6.2 / 6.3 清單。
         // 空白設定使用本工具預設；使用者可明確指定其他模型。
         default_model: Some("gpt-6-luna"),
         preset_models: &[
             "",
+            "gpt-6.3-astra",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
             "gpt-6.1-terra",
@@ -282,6 +291,7 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
         ],
         supported_efforts: CODEX_ULTRA,
         model_supported_efforts: &[
+            ("gpt-6.3-astra", CODEX_ULTRA),
             ("gpt-6.2-sol", CODEX_ULTRA),
             ("gpt-6.2-astra", CODEX_ULTRA),
             ("gpt-6.1-terra", CODEX_ULTRA),
@@ -313,7 +323,7 @@ static DESCRIPTORS: [CliDescriptor; 4] = [
             "--prompt-suggestions",
             "false",
         ],
-        // 2026-12-02 以本機 Claude Code 2.1.332 核對：現行模型為 Haiku 5.5、Sonnet 5.5、Opus 5.5 與 Fable 5.2。
+        // 2026-12-22 以本機 Claude Code 2.1.352 核對：現行模型為 Haiku 5.5、Sonnet 5.5、Opus 5.5 與 Fable 5.2。
         // 預設採官方單價最便宜的模型：Haiku 5.5。
         default_model: Some("claude-haiku-5-5"),
         preset_models: &[
@@ -344,12 +354,22 @@ static LEGACY_ARGON_DESCRIPTOR: CliDescriptor = CliDescriptor {
     base_arguments: &[],
     prompt_flag: Some("--print"),
     token_saver_arguments: &["--disable-slash-commands"],
-    default_model: Some("gemini-pro-orchestrator-argon"),
-    preset_models: &["", "gemini-pro-orchestrator-argon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
+    default_model: Some("gemini-pro-orchestrator"),
+    preset_models: &[
+        "",
+        "gemini-pro-orchestrator",
+        "gemini-pro-orchestrator-neon",
+        "gemini-4-hydrogen",
+        "gemini-helium",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+    ],
     supported_efforts: AGY_HYDROGEN,
     model_supported_efforts: &[
-        ("gemini-pro-orchestrator-argon", ONLY_DEFAULT),
+        ("gemini-pro-orchestrator", ONLY_DEFAULT),
+        ("gemini-pro-orchestrator-neon", ONLY_DEFAULT),
         ("gemini-4-hydrogen", AGY_HYDROGEN),
+        ("gemini-helium", AGY_HYDROGEN),
         ("gemini-4-carbon", AGY_FLASH),
         ("gemini-4-neon", AGY_HYDROGEN),
     ],

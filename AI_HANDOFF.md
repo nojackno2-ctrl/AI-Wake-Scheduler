@@ -1,5 +1,28 @@
 # AI HANDOFF
 
+## 2026-12-22 Antigravity：更新所有 AI 可呼叫的模型清單（完成）
+
+- 使用者要求「更新所有Ai可呼叫的模型」。
+- 實機探測證據：
+  - `agy models`（1.6.1）：新增 `gemini-helium-{low,medium,high,xhigh}`；移除 `gemini-pro-orchestrator-argon`；其餘 `gemini-4-neon-*`、`gemini-4-carbon-*`、`gemini-4-hydrogen-*`、`gemini-pro-orchestrator-neon`、`gemini-pro-orchestrator`、`claude-opus-5-5-*`、`claude-sonnet-5-5-*` 維持不變。`agy --help` 顯示 `--effort` 支援 `none|low|medium|high|xhigh|max`。
+  - `codex app-server`（0.179.0）`model/list` 與 `models_cache.json`：新增 `gpt-6.3-astra`（支援 `low`～`ultra`）；既有 `gpt-6.2-sol`、`gpt-6.2-astra`、`gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6-astra`、`gpt-6-sol`、`gpt-6-luna` 維持不變。`gpt-5.6-sol`／`gpt-5.6-terra` 標記於 2026-12-23T20:00:00Z 淘汰，`gpt-5.6-*` 仍維持排除與遷移。本機 Ollama 的 `qwen4-*` 屬個人環境設定，不納入共用目錄。
+  - `claude`（2.1.352）：執行檔內最新模型維持 `claude-haiku-5-5`、`claude-sonnet-5-5`、`claude-opus-5-5`、`claude-fable-5-2`（與別名 `haiku`/`sonnet`/`opus`/`fable`）；`--effort` 維持 `low|medium|high|xhigh|max`。
+- 變更：
+  - `core/src/catalog.rs`：`Antigravity` 加入 `gemini-helium`（含 `low`/`medium`/`high`/`xhigh` 後綴，基底支援 `AGY_HYDROGEN`），移除 `gemini-pro-orchestrator-argon`；`LEGACY_ARGON_DESCRIPTOR` 預設改為 `gemini-pro-orchestrator` 並補上 `gemini-pro-orchestrator-neon`／`gemini-helium`；`Codex` 加入 `gpt-6.3-astra`（`CODEX_ULTRA`）；更新各 CLI 核對版本註解（agy 1.6.1／codex 0.179.0／claude 2.1.352）。
+  - `core/src/command_builder.rs`：更新 `agy --help`（1.6.1）註解。
+  - `core/src/models.rs`：`ensure_defaults` 新增 `Antigravity` 的 `gemini-pro-orchestrator-argon` → `gemini-pro-orchestrator` 自動遷移。
+  - `core/tests/core_tests.rs`：更新目錄、命令建構與遷移測試，涵蓋 `gemini-helium`、`gpt-6.3-astra` 與 `gemini-pro-orchestrator-argon` 遷移。
+- 驗證：
+  - `cargo fmt --all`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 通過。
+  - `cargo test --workspace --locked`：app 18、UI `ui_smoke` 2、core unit 2（1 忽略）、core 整合 44 通過／4 忽略／1 失敗（既有的 `schedule_manager_probes_on_interval_during_countdown_and_wakes_at_reset_or_early_reset` 時序測試，與本次變更無關）。
+- 未驗證：未重新建置正式安裝包或發布新版本；未花費 Token 執行 `real_cli_wake_smoke`。
+
+## 2026-12-07 Codex：調查 Codex 呼叫與倒數
+
+- 依本機執行日誌，05:00:06 呼叫 Codex，結束碼 0 且回覆 OK；05:00:27 的額度為 0%，因尚在一分鐘判定容許範圍而顯示未倒數。
+- 依 `debug-20261207.log`，05:10 至 06:30 持續讀到 Codex 五小時視窗倒數中，重置時間固定為 10:00:11；目前安裝版程序仍在執行。
+- 根據 `core/src/usage.rs`，0% 用量需重置時間比目前時間加視窗長度早一分鐘以上才判定開始；當次下一次排程讀取在 05:10。未修改程式，也未確認使用者看到的具體畫面是否為同一狀態。
+
 ## 2026-12-02 Antigravity：發布 v2.3.4 執行檔（完成）
 
 - 使用者要求「發布新版」。

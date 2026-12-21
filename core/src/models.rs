@@ -345,6 +345,7 @@ impl AppSettings {
                     | "gemini-3.1-pro-low"
                     | "gemini-3.1-pro-high",
                 ) => Some("gemini-4-hydrogen"),
+                (CliKind::Antigravity, "gemini-pro-orchestrator-argon") => Some("gemini-pro-orchestrator"),
                 (CliKind::AntigravityClaude, "claude-sonnet-4-6" | "gpt-oss-120b-medium") => {
                     Some("claude-sonnet-5-5-low")
                 }

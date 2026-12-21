@@ -729,7 +729,7 @@ fn cli_command_builder() {
         build_args(CliKind::Antigravity, None, false, None)
     );
     assert_eq!(
-        strings(&["--model", "gemini-pro-orchestrator-argon", "--print", "早安"]),
+        strings(&["--model", "gemini-pro-orchestrator", "--print", "早安"]),
         build_args(CliKind::AntigravityArgon, None, false, None)
     );
     assert_eq!(
@@ -768,6 +768,10 @@ fn cli_command_builder() {
     assert_eq!(
         strings(&["--model", "gemini-4-carbon-high", "--print", "早安"]),
         build_profile(CliKind::Antigravity, "早安", "gemini-4-carbon-high", E::Low, "", false)
+    );
+    assert_eq!(
+        strings(&["--model", "gemini-helium", "--effort", "xhigh", "--print", "早安"]),
+        build_profile(CliKind::Antigravity, "早安", "gemini-helium", E::XHigh, "", false)
     );
     assert_eq!(
         strings(&["--model", "gemini-4-neon", "--effort", "xhigh", "--print", "早安"]),
@@ -931,16 +935,27 @@ fn cli_catalog() {
     let codex = catalog::get(CliKind::Codex);
     assert_eq!(
         codex.preset_models,
-        ["", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna",]
+        [
+            "",
+            "gpt-6.3-astra",
+            "gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.1-terra",
+            "gpt-6.1-sol",
+            "gpt-6-astra",
+            "gpt-6-sol",
+            "gpt-6-luna",
+        ]
     );
     assert!(
         !codex.preset_models.iter().any(|model| model.contains("gpt-5.")),
         "Codex 推薦清單不應再包含已淘汰或即將淘汰的 GPT-5.x 模型。"
     );
+    assert!(codex.get_supported_efforts(Some("gpt-6.3-astra")).contains(&E::Ultra), "GPT-6.3 Astra 應支援 Ultra。");
     assert!(codex.get_supported_efforts(Some("gpt-6.2-sol")).contains(&E::Ultra), "GPT-6.2 Sol 應支援 Ultra。");
     assert!(!codex.get_supported_efforts(Some("gpt-6-luna")).contains(&E::Ultra), "GPT-6 Luna 不支援 Ultra。");
     assert_eq!(codex.normalize_effort(Some("gpt-6-luna"), E::Ultra), E::Max, "GPT-6 Luna Ultra 應正規化為 Max。");
-    for model in ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol"] {
+    for model in ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol"] {
         let built = build_profile(CliKind::Codex, "OK", model, E::Ultra, "", false);
         assert!(has(&built, model) && has(&built, "model_reasoning_effort=\"ultra\""), "新 Sol/Astra 應可使用 Ultra。");
     }
@@ -1042,8 +1057,18 @@ fn cli_catalog() {
         "Claude 推薦清單不應再包含舊版 4.5 與 Fable 5.1 模型。"
     );
 
+    let mut legacy_argon_orch = AppSettings::create_default();
+    legacy_argon_orch.cli_profiles.get_mut(&CliKind::Antigravity).unwrap().model =
+        "gemini-pro-orchestrator-argon".to_string();
+    legacy_argon_orch.ensure_defaults();
+    assert_eq!(
+        legacy_argon_orch.cli_profiles[&CliKind::Antigravity].model,
+        "gemini-pro-orchestrator",
+        "已移除的 gemini-pro-orchestrator-argon 應轉換到 gemini-pro-orchestrator。"
+    );
     let agy = catalog::get(CliKind::Antigravity);
     assert!(agy.preset_models.contains(&"gemini-4-hydrogen"), "Antigravity 推薦清單應包含 gemini-4-hydrogen。");
+    assert!(agy.preset_models.contains(&"gemini-helium"), "Antigravity 推薦清單應包含 gemini-helium。");
     assert!(agy.preset_models.contains(&"gemini-4-neon"), "Antigravity 推薦清單應包含 gemini-4-neon。");
     assert!(agy.preset_models.contains(&"gemini-4-carbon"), "Antigravity 推薦清單應包含 gemini-4-carbon。");
     assert!(
@@ -1051,20 +1076,22 @@ fn cli_catalog() {
         "Antigravity 推薦清單應包含 gemini-pro-orchestrator-neon。"
     );
     assert!(
-        !agy.preset_models.iter().any(|model| model.contains("gemini-3.") || model.starts_with("gemini-4-argon")),
-        "Antigravity 推薦清單不應再包含已移除的 gemini-3.x 與 gemini-4-argon 模型。"
+        !agy.preset_models.iter().any(|model| {
+            model.contains("gemini-3.") || model.starts_with("gemini-4-argon") || model.ends_with("-argon")
+        }),
+        "Antigravity 推薦清單不應再包含已移除的 gemini-3.x、gemini-4-argon 與 orchestrator-argon 模型。"
     );
     let argon = catalog::get(CliKind::AntigravityArgon);
     assert_eq!(
         argon.default_model,
-        Some("gemini-pro-orchestrator-argon"),
-        "Argon 目標預設應使用 gemini-pro-orchestrator-argon。"
+        Some("gemini-pro-orchestrator"),
+        "Argon 舊版描述預設應使用現行可用的 gemini-pro-orchestrator。"
     );
     assert_eq!(argon.default_command, "agy", "Argon 目標應呼叫 agy。");
     assert_eq!(
-        argon.get_supported_efforts(Some("gemini-pro-orchestrator-argon")),
+        argon.get_supported_efforts(Some("gemini-pro-orchestrator")),
         [E::Default],
-        "gemini-pro-orchestrator-argon 應抑制額外 --effort 避免衝突。"
+        "gemini-pro-orchestrator 應抑制額外 --effort 避免衝突。"
     );
     let argon_hydrogen = build_profile(CliKind::AntigravityArgon, "OK", "gemini-4-hydrogen", E::Low, "", true);
     assert!(
