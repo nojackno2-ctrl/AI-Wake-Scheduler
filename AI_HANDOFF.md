@@ -9,7 +9,9 @@
   - `AI倒數喚醒_Setup_v2.3.5_x64.exe`（SHA256 `7ab4afa69a9136a8769b9105ac64f2fd24977c545171511d19346a7c4db030b9`）
   - `AI倒數喚醒_v2.3.5_x64_Portable.zip`（SHA256 `041a2a2fed12ee732b321c756fac8332657754a7394c432516b2543615a83859`）
   - `SHA256SUMS.txt`
-- 未驗證：未執行安裝程式（安裝腳本除版本號外未變更）；使用者電腦上的安裝版未更新。
+- CI：`099e234` 五個時區全數通過。
+- 使用者要求「更新我的電腦版本」：由使用者終端機執行腳本，UAC 核准後以系統匣結束命令正常關閉舊程式，再執行 Release 安裝檔 `/SILENT /SUPPRESSMSGBOXES /NORESTART`；結束碼 0、`Update mode: previous version "2.3.4"`、`Installation process succeeded`。安裝後執行檔與發布版雜湊一致、登錄版本 2.3.5、Run 啟動值保留、`settings.json` 雜湊不變、排程保留；已以 `--minimized` 啟動，四個目標額度讀取皆成功，啟動約 25 秒時私有記憶體 267 MB。
+- 未驗證：更新後尚未經歷一次實際重置喚醒，也未量測正式模式全天用量。
 
 ## 2026-12-23 Claude：修正縮小啟動閃現與 CI 長期失敗（完成）
 
