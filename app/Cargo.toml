@@ -19,6 +19,7 @@ test = false
 aiwake-core = { path = "../core" }
 chrono.workspace = true
 eframe.workspace = true
+memmap2.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Globalization",

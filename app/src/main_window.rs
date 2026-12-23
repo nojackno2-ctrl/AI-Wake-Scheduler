@@ -20,6 +20,7 @@ use aiwake_core::{
     UsageReader,
 };
 use eframe::egui::{self, Color32, FontId, RichText, Stroke};
+use eframe::{egui_wgpu, wgpu};
 use std::collections::{HashMap, HashSet};
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -32,9 +33,12 @@ use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, SetForegroundWindow, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
+    EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_HIDE,
+    SW_RESTORE, SW_SHOWNORMAL,
 };
 pub const APP_TITLE: &str = concat!("AI 倒數喚醒 v", env!("CARGO_PKG_VERSION"));
+const VISIBLE_REFRESH: Duration = Duration::from_millis(500);
+const HIDDEN_REFRESH: Duration = Duration::from_secs(1);
 #[derive(Clone)]
 pub struct ScheduleEditor {
     pub id: Option<Guid>,
@@ -176,6 +180,7 @@ pub struct Dashboard {
     exit: Arc<AtomicBool>,
     start_minimized: bool,
     window_shown: bool,
+    logic_started: bool,
 }
 impl Dashboard {
     /// 隔離測試仍使用真正排程器與 CLI runner，但不查詢本機帳號額度。
@@ -243,6 +248,7 @@ impl Dashboard {
             exit: Arc::new(AtomicBool::new(false)),
             start_minimized: false,
             window_shown: false,
+            logic_started: false,
         }
     }
     fn initialize(&mut self, ctx: &egui::Context) {
@@ -643,6 +649,10 @@ impl Dashboard {
             let _ = ShowWindow(self.owner, SW_SHOWNORMAL);
             let _ = SetForegroundWindow(self.owner);
         }
+    }
+    /// 視窗是否顯示在桌面上（未隱藏至系統匣、也未最小化）；無法判斷時視為顯示。
+    fn on_screen(&self) -> bool {
+        self.owner.0.is_null() || unsafe { IsWindowVisible(self.owner).as_bool() && !IsIconic(self.owner).as_bool() }
     }
     fn set_native_theme(&self) {
         let dark = BOOL::from(self.dark);
@@ -1346,12 +1356,15 @@ fn pill(ui: &mut egui::Ui, text: &str, color: Color32, colors: Palette) {
 impl eframe::App for Dashboard {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.tick(ctx);
-        if self.start_minimized {
+        // eframe 畫完第一幀會強制顯示視窗，因此第一輪一律送出隱藏指令以縮短閃現；
+        // 視窗指令本身會要求重繪，之後只在視窗真的顯示時才隱藏，否則常駐系統匣時會不停空轉。
+        let first_pass = !std::mem::replace(&mut self.logic_started, true);
+        if self.start_minimized && (first_pass || self.on_screen()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             unsafe {
                 let _ = ShowWindow(self.owner, SW_HIDE);
             }
-        } else if !self.window_shown {
+        } else if !self.start_minimized && !self.window_shown {
             self.window_shown = true;
             if !self.owner.0.is_null() {
                 unsafe {
@@ -1370,7 +1383,8 @@ impl eframe::App for Dashboard {
                 let _ = ShowWindow(self.owner, SW_HIDE);
             }
         }
-        ctx.request_repaint_after(Duration::from_millis(500));
+        // 看不到畫面時只需維持每秒一次的 `tick`；系統匣操作與背景事件會另外要求重繪。
+        ctx.request_repaint_after(if self.on_screen() { VISIBLE_REFRESH } else { HIDDEN_REFRESH });
     }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.draw(ui);
@@ -1410,6 +1424,17 @@ fn native_window(title: &str) -> HWND {
     }
     search.found
 }
+/// wgpu 預設一次預留 128 MB 顯示記憶體與 64 MB 上傳區塊，對只有幾張貼圖的儀表板過大；
+/// 只改配置大小，其餘裝置設定沿用 egui-wgpu 的預設。
+fn prefer_low_gpu_memory(setup: &mut egui_wgpu::WgpuSetup) {
+    if let egui_wgpu::WgpuSetup::CreateNew(setup) = setup {
+        let describe = Arc::clone(&setup.device_descriptor);
+        setup.device_descriptor = Arc::new(move |adapter| wgpu::DeviceDescriptor {
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
+            ..describe(adapter)
+        });
+    }
+}
 pub fn run(
     host: Arc<AppHost>,
     icon: windows::Win32::UI::WindowsAndMessaging::HICON,
@@ -1418,7 +1443,7 @@ pub fn run(
 ) -> Result<(), String> {
     let title = format!("{APP_TITLE}{}", if verify { "（功能驗證）" } else { "" });
     let window_title = title.clone();
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(&title)
             .with_visible(false)
@@ -1427,6 +1452,7 @@ pub fn run(
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
+    prefer_low_gpu_memory(&mut options.wgpu_options.wgpu_setup);
     eframe::run_native(
         &title,
         options,

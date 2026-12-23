@@ -1,6 +1,7 @@
 //! 固定字級、Windows 中文字型與深淺色主題。
 use aiwake_core::CliKind;
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle};
+use std::sync::Arc;
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -69,12 +70,14 @@ pub fn fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     for (name, path, family) in [
         ("正黑體", "C:/Windows/Fonts/msjh.ttc", FontFamily::Proportional),
-        ("正黑體粗體", "C:/Windows/Fonts/msjhbd.ttc", FontFamily::Name("粗體".into())),
         ("Consolas", "C:/Windows/Fonts/consola.ttf", FontFamily::Monospace),
         ("符號", "C:/Windows/Fonts/seguisym.ttf", FontFamily::Proportional),
     ] {
-        if let Ok(bytes) = std::fs::read(path) {
-            fonts.font_data.insert(name.into(), FontData::from_owned(bytes).into());
+        // 系統字型共約 24 MB，實際只用到少數字形；以唯讀映射取代整份讀入，不佔行程私有記憶體。
+        // SAFETY：映射期間 Windows 不允許截斷檔案，系統字型也不會被就地改寫。
+        let mapped = std::fs::File::open(path).and_then(|file| unsafe { memmap2::Mmap::map(&file) });
+        if let Ok(bytes) = mapped {
+            fonts.font_data.insert(name.into(), FontData::from_blob(Arc::new(bytes), 0).into());
             let list = fonts.families.entry(family).or_default();
             if name == "符號" {
                 list.insert(1.min(list.len()), name.into());
@@ -84,8 +87,7 @@ pub fn fonts(ctx: &egui::Context) {
         }
     }
     let fallback = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
-    fonts.families.entry(FontFamily::Monospace).or_default().extend(fallback.clone());
-    fonts.families.entry(FontFamily::Name("粗體".into())).or_default().extend(fallback);
+    fonts.families.entry(FontFamily::Monospace).or_default().extend(fallback);
     ctx.set_fonts(fonts);
 }
 pub fn apply(ctx: &egui::Context, dark: bool) {
