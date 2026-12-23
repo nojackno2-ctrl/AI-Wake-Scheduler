@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::core::BOOL;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE, WM_COMMAND,
 };
@@ -307,6 +308,14 @@ fn post(hwnd: HWND, message: u32, command: usize) {
         PostMessageW(Some(hwnd), message, WPARAM(command), LPARAM(0)).expect("視窗訊息");
     }
 }
+/// 使用者是否真的看得到視窗：可見且沒有被 DWM 遮蔽。
+fn seen(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    unsafe {
+        let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut _, 4);
+        cloaked == 0 && IsWindowVisible(hwnd).as_bool()
+    }
+}
 #[test]
 fn native_wgpu_window_close_restore_and_minimized() {
     for minimize_to_tray in [true, false] {
@@ -340,12 +349,21 @@ fn native_wgpu_window_close_restore_and_minimized() {
             .spawn()
             .expect("縮到系統匣啟動"),
     };
-    let tray = wait_for("最小化啟動系統匣", || window(app.child.id(), true));
     let hwnd = wait_for("最小化主視窗", || window(app.child.id(), false));
-    wait_for("啟動時隱藏", || (!unsafe { IsWindowVisible(hwnd).as_bool() }).then_some(()));
+    // 首幀繪製期間 eframe 會強制顯示視窗；密集取樣確認使用者從頭到尾都看不到。
+    let settled = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < settled {
+        assert!(!seen(hwnd), "縮到系統匣啟動時視窗不可閃現");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let tray = wait_for("最小化啟動系統匣", || window(app.child.id(), true));
+    assert!(!unsafe { IsWindowVisible(hwnd).as_bool() }, "啟動時應隱藏");
     assert!(app.child.try_wait().expect("行程狀態").is_none());
     post(tray, WM_COMMAND, shell::OPEN);
-    wait_for("最小化啟動後還原", || unsafe { IsWindowVisible(hwnd).as_bool() }.then_some(()));
+    wait_for("最小化啟動後還原", || seen(hwnd).then_some(()));
+    // 還原後不可又自行縮回系統匣。
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(seen(hwnd), "還原後視窗應維持顯示");
     post(tray, WM_COMMAND, shell::EXIT);
     assert!(wait_for("最小化啟動後退出", || app.child.try_wait().expect("行程狀態")).success());
 }

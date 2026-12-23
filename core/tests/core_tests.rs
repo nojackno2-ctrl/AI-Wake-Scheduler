@@ -674,6 +674,8 @@ fn job(name: &str, directory: &TempDir, targets: &[CliKind]) -> ScheduledJob {
         message: "早安".to_string(),
         working_directory: directory.text(),
         targets: targets.to_vec(),
+        // 固定為全天時段；未指定時會沿用執行測試當下的時刻，使結果隨時間與時區改變。
+        initial_time_of_day: Some(Span::zero()),
         ..ScheduledJob::default()
     }
 }
@@ -1935,10 +1937,12 @@ fn schedule_manager_probes_on_interval_during_countdown_and_wakes_at_reset_or_ea
     store.save(&vec![timed_job(&directory, CliKind::Codex, hm(8, 0), hm(18, 0), now)]).unwrap();
     let manager = manager_with(&store, runner.clone(), &shared_settings(), Some(reader.clone()), Some(clock.clone()));
     manager.initialize().unwrap();
+    // `get_jobs` 依時間排序，`wake_scheduler` 加入的輔助排程可能排在前面，必須依名稱取得。
+    let next_at = || manager.get_jobs().unwrap().into_iter().find(|job| job.name == "每日時段").unwrap().scheduled_at;
     assert!(wait_until(Duration::from_secs(3), || reader.read_count(CliKind::Codex) == 1));
     assert_eq!(runner.call_count(), 0);
     assert!(
-        wait_until(Duration::from_secs(3), || manager.get_jobs().unwrap()[0].scheduled_at == now + Span::minutes(10)),
+        wait_until(Duration::from_secs(3), || next_at() == now + Span::minutes(10)),
         "下次排程時間應取下一個檢測間隔（08:10）與倒數結束時間（08:13）較早者。"
     );
     clock.set(now + Span::minutes(10));
@@ -1949,7 +1953,7 @@ fn schedule_manager_probes_on_interval_during_countdown_and_wakes_at_reset_or_ea
     );
     assert_eq!(runner.call_count(), 0, "08:10 重讀後仍在倒數中，不呼叫。");
     assert!(
-        wait_until(Duration::from_secs(3), || manager.get_jobs().unwrap()[0].scheduled_at == reset),
+        wait_until(Duration::from_secs(3), || next_at() == reset),
         "08:10 之後倒數結束時間（08:13）早於下一刻度（08:20），應排在 08:13。"
     );
     ready_usage(&reader, CliKind::Codex, reset);

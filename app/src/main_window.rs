@@ -30,7 +30,9 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use windows::core::{BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM};
-use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_CLOAK, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWINDOWATTRIBUTE,
+};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_HIDE,
@@ -181,6 +183,7 @@ pub struct Dashboard {
     start_minimized: bool,
     window_shown: bool,
     logic_started: bool,
+    cloaked: bool,
 }
 impl Dashboard {
     /// 隔離測試仍使用真正排程器與 CLI runner，但不查詢本機帳號額度。
@@ -249,6 +252,7 @@ impl Dashboard {
             start_minimized: false,
             window_shown: false,
             logic_started: false,
+            cloaked: false,
         }
     }
     fn initialize(&mut self, ctx: &egui::Context) {
@@ -641,6 +645,7 @@ impl Dashboard {
     }
     fn restore(&mut self, ctx: &egui::Context) {
         self.start_minimized = false;
+        self.set_cloaked(false);
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -655,12 +660,22 @@ impl Dashboard {
         self.owner.0.is_null() || unsafe { IsWindowVisible(self.owner).as_bool() && !IsIconic(self.owner).as_bool() }
     }
     fn set_native_theme(&self) {
-        let dark = BOOL::from(self.dark);
+        self.set_dwm_flag(DWMWA_USE_IMMERSIVE_DARK_MODE, self.dark);
+    }
+    /// 讓 DWM 不把視窗畫到桌面上；視窗本身的顯示狀態不受影響。
+    fn set_cloaked(&mut self, cloaked: bool) {
+        if self.cloaked != cloaked {
+            self.cloaked = cloaked;
+            self.set_dwm_flag(DWMWA_CLOAK, cloaked);
+        }
+    }
+    fn set_dwm_flag(&self, attribute: DWMWINDOWATTRIBUTE, enabled: bool) {
+        let value = BOOL::from(enabled);
         unsafe {
             let _ = DwmSetWindowAttribute(
                 self.owner,
-                DWMWA_USE_IMMERSIVE_DARK_MODE,
-                &dark as *const _ as *const _,
+                attribute,
+                &value as *const _ as *const _,
                 std::mem::size_of::<BOOL>() as u32,
             );
         }
@@ -1356,7 +1371,7 @@ fn pill(ui: &mut egui::Ui, text: &str, color: Color32, colors: Palette) {
 impl eframe::App for Dashboard {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.tick(ctx);
-        // eframe 畫完第一幀會強制顯示視窗，因此第一輪一律送出隱藏指令以縮短閃現；
+        // eframe 畫完第一幀會強制顯示視窗，因此第一輪一律送出隱藏指令，並由 DWM 遮蔽到使用者還原視窗為止，避免閃現；
         // 視窗指令本身會要求重繪，之後只在視窗真的顯示時才隱藏，否則常駐系統匣時會不停空轉。
         let first_pass = !std::mem::replace(&mut self.logic_started, true);
         if self.start_minimized && (first_pass || self.on_screen()) {
@@ -1447,6 +1462,8 @@ pub fn run(
         viewport: egui::ViewportBuilder::default()
             .with_title(&title)
             .with_visible(false)
+            // 縮小啟動時 eframe 仍會短暫顯示視窗，不可搶走使用者的輸入焦點。
+            .with_active(!minimized)
             .with_inner_size([1540.0, 960.0])
             .with_min_inner_size([700.0, 620.0]),
         renderer: eframe::Renderer::Wgpu,
@@ -1470,6 +1487,7 @@ pub fn run(
                 app.status = "無法建立系統匣，關閉主視窗將直接結束。".into();
             }
             app.start_minimized = minimized && app.shell.is_some();
+            app.set_cloaked(app.start_minimized);
             unsafe {
                 // 第一次呼叫消費背景執行器可能帶入的 STARTUPINFO 隱藏旗標。
                 let _ = ShowWindow(app.owner, SW_HIDE);
