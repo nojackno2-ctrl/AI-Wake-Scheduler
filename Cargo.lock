@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "aiwake-app"
-version = "2.3.4"
+version = "2.3.5"
 dependencies = [
  "aiwake-core",
  "chrono",
@@ -153,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "aiwake-core"
-version = "2.3.4"
+version = "2.3.5"
 dependencies = [
  "chrono",
  "regex",
